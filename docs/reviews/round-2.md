@@ -72,7 +72,7 @@ Severity: **Critical** (data loss / corruption / silent-wrong in realistic use) 
   + `popup/drill-panel.js:439-448`. `DRILL_PICKER_START` opens the picker tab `active:true`, stealing
   focus and closing the popup; delivery of `DRILL_FIELDS_SAVED` relies on a live `onMessage` listener
   that dies with the popup. The documented crash-safe `drill:draft:<id>` + `checkPendingDraft()`
-  staging (design/02, and ) is **not implemented** for this path. Users configuring a crawl
+  staging (design/02, and the internal notes) is **not implemented** for this path. Users configuring a crawl
   from the popup silently lose their field selection. **Fix:** implement the documented draft-staging,
   or force the picker to open the side panel.
 
@@ -225,7 +225,7 @@ Severity: **Critical** (data loss / corruption / silent-wrong in realistic use) 
 - **CQ-M1 `popup.html` is orphaned and docs call it "primary UI"** — `manifest.json:24-31` has no
   `default_popup` and `service-worker.js:368-376` sets `openPanelOnActionClick:true`, so the toolbar
   opens the **side panel**; `popup.html` is unreachable and diverged (no `memory-ui.js`, stale export
-  buttons). README/ still call the popup the primary UI. **Fix:** add `default_popup` (and
+  buttons). The README still calls the popup the primary UI. **Fix:** add `default_popup` (and
   bring to parity) or delete it; correct the docs.
 - **CQ-M2 Unconditional `console.log` in the crawl hot path** — `tab-pool.js:47,54,61`; floods the SW
   console on every drain/claim/backoff. **Fix:** a `DEBUG` gate.
@@ -240,7 +240,7 @@ Severity: **Critical** (data loss / corruption / silent-wrong in realistic use) 
   memory handlers trust `message.host`/`payload`.
 - **CQ-M6 Load-bearing concurrency hacks live only in prose** — the double-drain (`crawl-job.js:283-289`),
   `draining`/`redrainPending` (`tab-pool.js:18-31`), and `appendRows` re-set (`persistence.js:184-186`)
-  are explained only in the git-ignored . **Fix:** short `// WHY:` comments at each site.
+  are explained only in the git-ignored internal notes. **Fix:** short `// WHY:` comments at each site.
 
 ### Low + tooling
 
