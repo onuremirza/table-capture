@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="drill-panel.css">
+  <title>Table Capture</title>
+</head>
+<body>
+  <div id="app">
+    <!-- Header -->
+    <header class="header">
+      <div class="header-left">
+        <svg class="logo" width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <rect x="1" y="1" width="18" height="18" rx="3" stroke="#4285f4" stroke-width="2" fill="none"/>
+          <line x1="7" y1="1" x2="7" y2="19" stroke="#4285f4" stroke-width="1.5"/>
+          <line x1="13" y1="1" x2="13" y2="19" stroke="#4285f4" stroke-width="1.5"/>
+          <line x1="1" y1="7" x2="19" y2="7" stroke="#4285f4" stroke-width="1.5"/>
+          <line x1="1" y1="13" x2="19" y2="13" stroke="#4285f4" stroke-width="1.5"/>
+        </svg>
+        <h1>Table Capture</h1>
+      </div>
+      <div class="header-actions">
+        <button id="btn-batch-export" class="icon-btn" title="Export all tables">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M2 2h5v5H2V2zm7 0h5v5H9V2zM2 9h5v5H2V9zm7 0h5v5H9V9z" opacity="0.7"/>
+          </svg>
+        </button>
+        <button id="btn-refresh" class="icon-btn" title="Re-scan page">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor">
+            <path d="M13.65 2.35A7.95 7.95 0 0 0 8 0C3.58 0 0 3.58 0 8s3.58 8 8 8c3.73 0 6.84-2.55 7.73-6h-2.08A5.99 5.99 0 0 1 8 14 6 6 0 1 1 8 2c1.66 0 3.14.69 4.22 1.78L9 7h7V0l-2.35 2.35z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- View switcher -->
+    <nav class="view-nav">
+      <button class="view-tab active" data-view="tables">Tables</button>
+      <button class="view-tab" data-view="jobs">Jobs <span id="jobs-badge" class="nav-badge hidden">0</span></button>
+    </nav>
+
+    <!-- TABLES VIEW (default) -->
+    <div id="tables-view" class="view-container">
+    <!-- Empty state -->
+    <div id="empty-state" class="empty-state hidden">
+      <svg width="48" height="48" viewBox="0 0 48 48" fill="none">
+        <rect x="4" y="4" width="40" height="40" rx="6" stroke="#dadce0" stroke-width="2" fill="none"/>
+        <line x1="16" y1="4" x2="16" y2="44" stroke="#dadce0" stroke-width="1.5"/>
+        <line x1="32" y1="4" x2="32" y2="44" stroke="#dadce0" stroke-width="1.5"/>
+        <line x1="4" y1="16" x2="44" y2="16" stroke="#dadce0" stroke-width="1.5"/>
+        <line x1="4" y1="30" x2="44" y2="30" stroke="#dadce0" stroke-width="1.5"/>
+      </svg>
+      <p>No tables found on this page</p>
+      <span class="hint">Right-click any element and select<br>"Capture as Table" to manually select</span>
+    </div>
+
+    <!-- Table list -->
+    <div id="table-list" class="table-list"></div>
+
+    <!-- Table detail panel -->
+    <div id="table-detail" class="detail-panel hidden">
+      <button id="btn-back" class="back-btn">
+        <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor">
+          <path d="M12 7H2m0 0l4-4M2 7l4 4"/>
+        </svg>
+        Back
+      </button>
+
+      <div class="detail-header">
+        <h2 id="detail-title">Table 1</h2>
+        <span id="detail-info" class="detail-info"></span>
+      </div>
+
+      <!-- Data Preview -->
+      <div id="preview-section" class="section">
+        <div class="section-header">
+          <h3>Preview</h3>
+        </div>
+        <div id="preview-container" class="preview-container">
+          <div class="preview-loading">Loading preview...</div>
+        </div>
+      </div>
+
+      <!-- Content Mode -->
+      <div class="section">
+        <h3>Content Mode</h3>
+        <div class="radio-group">
+          <label class="radio-label">
+            <input type="radio" name="content-mode" value="plain" checked>
+            <span>Plain text</span>
+          </label>
+          <label class="radio-label">
+            <input type="radio" name="content-mode" value="rich">
+            <span>Rich (links & images)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Row Selection -->
+      <div class="section">
+        <h3>Row Selection</h3>
+        <label class="checkbox-label">
+          <input type="checkbox" id="chk-select-rows">
+          <span>Select specific rows</span>
+        </label>
+        <div id="row-selection-info" class="selection-info hidden">
+          <span id="selected-count">0 rows selected</span>
+        </div>
+      </div>
+
+      <!-- Column Selection -->
+      <div id="column-section" class="section">
+        <h3>Columns</h3>
+        <div id="column-toggles" class="column-toggles"></div>
+      </div>
+
+      <!-- Auto-Paging -->
+      <div class="section">
+        <h3>Auto-Paging</h3>
+        <div id="autopaging-controls">
+          <div class="autopaging-top-row">
+            <button id="btn-detect-paging" class="btn btn-outline btn-sm">Detect</button>
+            <select id="force-paging-type" class="input-sm" title="Force paging type">
+              <option value="">Auto-detect</option>
+              <option value="pagination">Button pagination</option>
+              <option value="load-more">Load More button</option>
+              <option value="infinite-scroll">Infinite scroll</option>
+            </select>
+          </div>
+          <div id="paging-status" class="paging-status hidden"></div>
+          <div id="paging-options" class="hidden">
+            <div class="paging-options-row">
+              <label class="input-label">
+                <span>Delay:</span>
+                <input type="number" id="paging-delay" value="1000" min="200" max="10000" step="100" class="input-sm">
+                <span class="text-muted">ms</span>
+              </label>
+              <label class="input-label">
+                <span>Max:</span>
+                <input type="number" id="paging-max" value="100" min="1" max="1000" class="input-sm">
+                <span class="text-muted">pages</span>
+              </label>
+            </div>
+            <button id="btn-start-paging" class="btn btn-primary btn-sm btn-full">Load All Pages</button>
+          </div>
+          <div id="paging-progress" class="hidden">
+            <div class="progress-bar">
+              <div id="progress-fill" class="progress-fill"></div>
+            </div>
+            <div id="paging-progress-text" class="progress-text"></div>
+            <div id="paging-status-text" class="progress-status"></div>
+            <button id="btn-stop-paging" class="btn btn-danger btn-sm">Stop</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Follow Links (Drill-Down Crawl) -->
+      <div class="section" id="drill-section">
+        <h3>🔗 Follow Links <span class="section-hint">(open each row's link & extract)</span></h3>
+        <div class="drill-row">
+          <label class="input-label">
+            <span>Link column:</span>
+            <select id="drill-link-col" class="input-sm"></select>
+          </label>
+        </div>
+        <div class="drill-row drill-fields-row">
+          <span class="drill-lbl">Fields:</span>
+          <span id="drill-fields-count" class="text-muted">0 fields</span>
+          <button id="btn-drill-config-visual" class="btn btn-outline btn-sm">🎯 Visual</button>
+          <button id="btn-drill-config-manual" class="btn btn-outline btn-sm">✎ Manual</button>
+        </div>
+        <div id="drill-fields-editor" class="drill-fields-editor hidden"></div>
+        <div class="drill-row drill-settings-row">
+          <label class="input-label">
+            <span>Parallel:</span>
+            <input type="number" id="drill-concurrency" value="2" min="1" max="5" class="input-sm">
+          </label>
+          <label class="input-label">
+            <span>Delay:</span>
+            <input type="number" id="drill-politeness" value="1000" min="0" max="10000" step="100" class="input-sm">
+            <span class="text-muted">ms</span>
+          </label>
+        </div>
+        <div class="drill-row">
+          <label class="input-label">
+            <span>Schedule:</span>
+            <select id="drill-schedule" class="input-sm">
+              <option value="">None</option>
+              <option value="15">Every 15 min</option>
+              <option value="60">Every 1 hour</option>
+              <option value="360">Every 6 hours</option>
+              <option value="1440">Daily</option>
+              <option value="10080">Weekly</option>
+            </select>
+          </label>
+          <label class="checkbox-label" style="flex:1">
+            <input type="checkbox" id="drill-incremental">
+            <span>Incremental (yeni satırlar)</span>
+          </label>
+        </div>
+        <label class="checkbox-label">
+          <input type="checkbox" id="drill-notify-telegram">
+          <span>Telegram ile bildir (tamamlanınca)</span>
+        </label>
+        <button id="btn-start-crawl" class="btn btn-primary btn-full">🚀 Start Crawl</button>
+      </div>
+
+      <!-- Filename -->
+      <div class="section">
+        <label class="input-label">
+          <span>Filename:</span>
+          <input type="text" id="export-filename" placeholder="table-export" class="input-text">
+        </label>
+      </div>
+
+      <!-- Export Actions -->
+      <div class="actions">
+        <div class="export-buttons">
+          <button id="btn-export-xlsx" class="btn btn-primary" title="E">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M3 0v14h11V4L10 0H3zm7 1l3 3h-3V1zM4 1h5v4h4v8H4V1z"/></svg>
+            Excel
+          </button>
+          <button id="btn-export-csv" class="btn btn-outline" title="Export CSV">CSV</button>
+          <button id="btn-export-json" class="btn btn-outline" title="Export JSON">JSON</button>
+          <button id="btn-export-md" class="btn btn-outline" title="Export Markdown">MD</button>
+          <button id="btn-export-html" class="btn btn-outline" title="Export HTML">HTML</button>
+        </div>
+        <div class="clipboard-buttons">
+          <button id="btn-clipboard" class="btn btn-secondary" title="C">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M10 0H4a1 1 0 0 0-1 1v1H2a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1h-1V1a1 1 0 0 0-1-1zm0 2H4V1h6v1z"/></svg>
+            Copy TSV
+          </button>
+          <button id="btn-clipboard-md" class="btn btn-secondary" title="Copy Markdown">Copy MD</button>
+        </div>
+        <button id="btn-screenshot" class="btn btn-outline btn-full" title="Screenshot as PNG">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor"><path d="M5 1L4 3H1a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V4a1 1 0 0 0-1-1h-3L9 1H5zm2 9a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>
+          Screenshot PNG
+        </button>
+      </div>
+    </div>
+
+    </div><!-- /tables-view -->
+
+    <!-- JOBS VIEW -->
+    <div id="jobs-view" class="view-container hidden">
+      <div class="jobs-toolbar">
+        <h2>Crawl Jobs</h2>
+        <div class="jobs-toolbar-actions">
+          <button id="btn-jobs-detach" class="icon-btn" title="Open in side panel">📌</button>
+          <button id="btn-jobs-clear-completed" class="icon-btn" title="Clear completed">🗑</button>
+          <button id="btn-jobs-refresh" class="icon-btn" title="Refresh">↻</button>
+          <button id="btn-telegram-settings" class="icon-btn" title="Telegram settings">⚙</button>
+        </div>
+      </div>
+      <div class="jobs-filterbar">
+        <input type="text" id="jobs-search" placeholder="🔍 Search by name...">
+        <select id="jobs-filter-status">
+          <option value="">All</option>
+          <option value="running">Running</option>
+          <option value="paused">Paused</option>
+          <option value="completed">Completed</option>
+          <option value="failed">Failed</option>
+          <option value="pending">Pending</option>
+        </select>
+        <select id="jobs-sort">
+          <option value="newest">Newest</option>
+          <option value="oldest">Oldest</option>
+          <option value="name">Name A-Z</option>
+          <option value="progress">Progress %</option>
+        </select>
+      </div>
+      <div id="jobs-empty" class="empty-state hidden">
+        <p>No crawl jobs yet</p>
+        <span class="hint">Capture a table, then use "Follow Links"</span>
+      </div>
+      <div id="jobs-list"></div>
+
+      <!-- Job detail subview -->
+      <div id="job-detail" class="job-detail hidden">
+        <button id="btn-job-back" class="back-btn">← Back</button>
+        <div class="job-detail-header">
+          <h3 id="job-detail-name"></h3>
+          <span id="job-detail-status" class="status-pill"></span>
+        </div>
+        <div id="job-detail-progress-box" class="job-progress-box"></div>
+        <div class="job-live-settings">
+          <label class="input-label">
+            <span>Parallel:</span>
+            <input type="number" id="job-live-concurrency" min="1" max="5" class="input-sm">
+          </label>
+          <label class="input-label">
+            <span>Delay:</span>
+            <input type="number" id="job-live-politeness" min="0" max="30000" step="100" class="input-sm">
+            <span class="text-muted">ms</span>
+          </label>
+          <button id="btn-job-apply-settings" class="btn btn-outline btn-sm">Apply</button>
+        </div>
+        <div class="job-detail-actions">
+          <button id="btn-job-pause" class="btn btn-outline btn-sm">⏸ Pause</button>
+          <button id="btn-job-resume" class="btn btn-primary btn-sm">▶ Resume</button>
+          <button id="btn-job-retry" class="btn btn-outline btn-sm">🔄 Retry failed</button>
+          <button id="btn-job-clone" class="btn btn-outline btn-sm">📋 Clone</button>
+          <button id="btn-job-export" class="btn btn-primary btn-sm">⬇ Export XLSX</button>
+          <button id="btn-job-rescan" class="btn btn-outline btn-sm">↻ Rescan now</button>
+          <button id="btn-job-delete" class="btn btn-danger btn-sm">🗑 Delete</button>
+        </div>
+        <div class="job-rows-section">
+          <h4>Rows</h4>
+          <div id="job-rows-summary" class="text-muted"></div>
+          <div id="job-rows-list" class="job-rows-list"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Telegram settings modal -->
+    <div id="telegram-modal" class="modal hidden">
+      <div class="modal-backdrop"></div>
+      <div class="modal-body">
+        <h3>Telegram Notification Settings</h3>
+        <p class="modal-hint">Bot token'ı @BotFather'dan al. Chat ID için bot'a DM yazıp <code>getUpdates</code> API'sini kullanabilirsin.</p>
+        <label class="input-label">
+          <span>Bot token:</span>
+          <input type="password" id="tg-token" class="input-text" placeholder="123456:ABC-DEF...">
+        </label>
+        <label class="input-label">
+          <span>Chat ID:</span>
+          <input type="text" id="tg-chat" class="input-text" placeholder="123456789">
+        </label>
+        <div class="modal-actions">
+          <button id="btn-tg-test" class="btn btn-outline btn-sm">Test</button>
+          <button id="btn-tg-clear" class="btn btn-danger btn-sm">Clear</button>
+          <button id="btn-tg-save" class="btn btn-primary btn-sm">Save</button>
+          <button id="btn-tg-close" class="btn btn-outline btn-sm">Close</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast hidden"></div>
+
+    <!-- Footer -->
+    <footer class="footer">
+      <span class="version">Table Capture v1.0.0</span>
+      <span class="free-badge">100% Free</span>
+    </footer>
+  </div>
+
+  <script src="../utils/messaging.js"></script>
+  <script src="../utils/url-normalize.js"></script>
+  <script src="popup.js"></script>
+  <script src="drill-panel.js"></script>
+  <script src="jobs-view.js"></script>
+  <script src="shortcuts.js"></script>
+</body>
+</html>

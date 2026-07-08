@@ -1,0 +1,37 @@
+/* Table Capture - Content Script Styles */
+/* These styles are minimal since overlays use Shadow DOM */
+
+/* Highlight class for direct table element styling (fallback) */
+.tc-table-detected {
+  outline: 2px dashed rgba(66, 133, 244, 0.4) !important;
+  outline-offset: 2px;
+}
+
+.tc-table-hover {
+  outline: 3px solid rgba(66, 133, 244, 0.6) !important;
+  outline-offset: 3px;
+  transition: outline 0.2s ease;
+}
+
+.tc-row-hover {
+  background-color: rgba(66, 133, 244, 0.06) !important;
+}
+
+.tc-row-active {
+  background-color: rgba(52, 168, 83, 0.1) !important;
+}
+
+.tc-column-excluded {
+  opacity: 0.4 !important;
+  background-color: rgba(234, 67, 53, 0.05) !important;
+}
+
+/* Animation for auto-paging indicator */
+@keyframes tc-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.tc-autopaging-active {
+  animation: tc-pulse 1.5s ease-in-out infinite;
+}

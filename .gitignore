@@ -1,0 +1,16 @@
+# Table Capture Pro — .gitignore
+
+
+
+
+
+# Dependencies (there is no build; this guards against accidents)
+node_modules/
+
+# Binaries / logs
+*.exe
+*.log
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
