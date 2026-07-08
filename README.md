@@ -41,7 +41,7 @@ Clicking the toolbar button (or pressing **Ctrl+Shift+T**) opens the extension i
 - **Tables view.** The side panel lists tables detected on the current page. Select one to preview it, choose a content mode, pick rows/columns, set a filename, and export in any format. If a column has links, a **Follow Links** section appears to start a drill-down crawl.
 - **Jobs view.** Switch to Jobs (top nav, or press `J`) to see crawl jobs with live progress bars; open a job for live settings (Parallel / Delay) and actions (Pause / Resume / Retry failed / Clone / Export / Rescan / Delete). Because it lives in the side panel, job progress keeps updating as you move between tabs.
 - **Drill-down crawl.** Capture a table in Rich mode → **Follow Links** → choose the link column → define detail-page fields (Visual picker or manual) → set concurrency (1–5), politeness delay, and an optional schedule → **Start Crawl**. Results stream into the job and export as one sheet.
-- **Keyboard shortcuts** (popup): `T`/`J` switch views, `N`/`E`/`C`/`R` actions, `Esc` close, `?` cheat-sheet.
+- **Keyboard shortcuts** (side panel): `T`/`J` switch views, `N`/`E`/`C`/`R` actions, `Esc` close, `?` cheat-sheet.
 
 ## Telegram notification setup
 
@@ -49,7 +49,7 @@ Notifications are optional and off until configured.
 
 1. In Telegram, create a bot with **@BotFather** and copy the **bot token**.
 2. Get your numeric **chat ID** (e.g. message **@userinfobot**).
-3. In the extension popup open the **Telegram** modal, paste the bot token + chat ID, and send the test notification.
+3. In the side panel's **Jobs** view, open the **Telegram** modal (⚙), paste the bot token + chat ID, and send the test notification.
 
 The extension calls the Telegram Bot API directly (`api.telegram.org/bot<token>/sendMessage`). The token and chat ID are stored in `chrome.storage.local` in plain text (this is a personal-use tool). Messages are sent on job completion and when a job stalls on a captcha / rate-limit.
 
