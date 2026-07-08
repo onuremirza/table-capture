@@ -34,11 +34,11 @@ A Chrome extension that:
 content extraction (text, links, images, form values, rowspan/colspan); five export formats; the
 XLSX post-processor for Excel Tables + freeze panes; auto-paging; the drill-down crawler with a
 background tab-pool, per-job concurrency + politeness, scheduling, crash-resume, source rescan/
-incremental append, and captcha/rate-limit detection; per-site memory + backup; a popup (Tables |
-Jobs) and a standalone side-panel Jobs monitor; optional Telegram notifications.
+incremental append, and captcha/rate-limit detection; per-site memory + backup; a side-panel UI
+(Tables | Jobs) that opens from the toolbar button; optional Telegram notifications.
 
 **Out (see `03-deferred.md`):** any build system; cloud sync or accounts; a hosted backend; general
-web scraping beyond table + one-hop drill-down; browsers other than Chromium 114+.
+web scraping beyond table + one-hop drill-down; browsers other than Chromium 120+.
 
 ## Success criterion
 

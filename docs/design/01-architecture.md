@@ -3,14 +3,18 @@
 ## Four execution contexts
 
 The extension is split across four contexts that communicate via `chrome.runtime` /
-`chrome.tabs.sendMessage` (Manifest V3, `minimum_chrome_version` 114):
+`chrome.tabs.sendMessage` (Manifest V3, `minimum_chrome_version` 120):
 
-1. **Popup** (`popup/popup.html` + `popup.js`) — the primary UI, with a **Tables** view and a
-   **Jobs** view behind a top-nav switcher. Closes when another tab takes focus.
-2. **Side Panel** (`popup/sidepanel.html`) — a standalone **Jobs monitor** that persists across tab
-   switches. Loads the same `jobs-view.js` (which guards optional DOM so it runs in both hosts).
-   Opened via the 📌 button (`chrome.sidePanel.open`); requires Chrome 114+, degrades gracefully if
-   absent.
+1. **Side Panel** (`popup/sidepanel.html`) — the **primary UI and the actual entry point.** The
+   `manifest.json` `action` has **no** `default_popup`, and the service worker calls
+   `chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true })`, so clicking the toolbar
+   button (or `Ctrl+Shift+T`) opens the side panel. It hosts the full UI — a **Tables** view and a
+   **Jobs** view behind a top-nav switcher, plus the memory/settings modal — and persists across tab
+   switches. Loads `popup.js`, `drill-panel.js`, `jobs-view.js`, `memory-ui.js`, `shortcuts.js`.
+2. **Popup** (`popup/popup.html` + `popup.js`) — **legacy / orphaned.** Nothing wires it up (no
+   `default_popup`, no `setPopup`, no `chrome.sidePanel.open` call), so it is unreachable, and it has
+   diverged from the side panel (no `memory-ui.js`, older export buttons, a now-dead 📌 detach
+   button). Kept only for history; the side panel is the real UI. (See reviews/round-2 CQ-M1.)
 3. **Content scripts** (`content/` + `utils/`) — injected at `document_end` on `<all_urls>`. They
    share the isolated-world global scope via `window.__tc*` (ADR 0002).
 4. **Service worker** (`background/service-worker.js`) — the orchestrator. `importScripts`es all

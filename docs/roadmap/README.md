@@ -53,7 +53,7 @@ history) with backup/restore.
 - Automated tests (some harness for detector/extractor/URL-normalize/XLSX output) — the biggest gap.
 - Narrowing `<all_urls>` (e.g. activeTab-first, opt-in host grants) if feasible without breaking UX.
 - Additional export targets or richer XLSX styling.
-- Chrome Web Store packaging + a license (currently unlicensed).
+- Chrome Web Store packaging (the project is MIT-licensed — see `LICENSE`).
 
 ## Risks & brakes
 

@@ -15,6 +15,7 @@ Format: Status / Context / Decision / Rationale / Consequences.
 | [0003](adr/0003-xlsx-postprocess-inject-tables-and-freeze-panes.md) | Hand-rolled ZIP post-processor for Excel Tables + freeze panes |
 | [0004](adr/0004-background-tab-pool-for-drill-crawl.md) | Background tab-pool for the drill-down crawl |
 | [0005](adr/0005-telegram-notifications.md) | Telegram Bot API notifications |
+| [0006](adr/0006-raise-minimum-chrome-version-to-120.md) | Raise `minimum_chrome_version` to 120 (sub-minute keepalive alarms) |
 
 ## Design (`design/`)
 
@@ -27,6 +28,7 @@ Format: Status / Context / Decision / Rationale / Consequences.
 
 - [Roadmap M0→M4](roadmap/README.md) · shipped milestones + future ideas + risks & brakes
 - [Review round 1](reviews/round-1.md) · adversarial self-review of real risks
+- [Review round 2](reviews/round-2.md) · full multi-dimension file-and-line audit (v1.0.0)
 
 ## Process
 

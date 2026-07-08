@@ -12,14 +12,14 @@
   --check` on every `.js` file under `background/`, `content/`, `popup/`, `utils/`, plus `JSON.parse`
   on `manifest.json`. This is mirrored in CI (`.github/workflows/ci.yml`).
 - **Rationale:** The edit → reload → test loop is instant with no build. There is no framework whose
-  features would justify a compile step; MV3 + modern Chrome (114+) already provides everything used
+  features would justify a compile step; MV3 + modern Chrome (120+) already provides everything used
   (`DecompressionStream`, `chrome.sidePanel`, `chrome.alarms`, ES2020 syntax). A `node --check`
   catches the class of error a build would (syntax), without owning a dependency tree. Fewer moving
   parts means fewer supply-chain and version-drift surfaces (the one large dependency, SheetJS, is
   vendored as a single file — see ADR 0003).
 - **Consequences:**
-  - No transpilation → the code targets the `minimum_chrome_version` (114) directly; nothing polyfills
-    older engines, and that is fine (the extension requires 114+).
+  - No transpilation → the code targets the `minimum_chrome_version` (120) directly; nothing polyfills
+    older engines, and that is fine (the extension requires 120+).
   - No module bundler forces the isolated-world global-sharing pattern for content scripts (ADR 0002).
   - No automated unit/integration tests. This is a real, acknowledged gap — the mitigation is the
     smoke check + manual reload testing; see `docs/reviews/round-1.md`.

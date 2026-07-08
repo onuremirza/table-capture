@@ -20,7 +20,7 @@
   auto-size clamped to 8–60 chars.
 - **Rationale:** The two missing features are pure XML/OPC additions on top of a valid workbook —
   exactly the kind of thing a targeted ZIP rewrite can do without a heavier library. The needed
-  primitives (`DecompressionStream`/`CompressionStream`) are native in Chrome 114+, so this adds no
+  primitives (`DecompressionStream`/`CompressionStream`) are native in Chrome 120+, so this adds no
   dependency. The result is a genuine Excel Table with filter arrows and a frozen header — the main
   quality gap between a free and a paid export.
 - **Consequences:**

@@ -21,7 +21,7 @@ You are on a page with a table — a real `<table>`, an ARIA grid, or a `<div>` 
 - **Scheduled incremental re-runs** — re-open the source page on a schedule, match the table by header signature, and append only new rows (with URL normalization to dedup).
 - **Per-site memory** — remembers content-mode/column preferences, saved field sets, manual-table parse configs, reusable presets, and a capture history; exportable/importable as a backup file.
 - **Telegram notifications** — get a message when a crawl job completes or stalls (captcha / rate-limit).
-- **Side panel** — a standalone Jobs monitor that stays open while you switch tabs (Chrome 114+).
+- **Side panel** — the extension's UI opens in Chrome's side panel (Tables + Jobs), so it stays open while you switch tabs (Chrome 120+).
 
 ## Install (Load unpacked)
 
@@ -32,13 +32,14 @@ This is an unpacked developer extension — there is no build step and no store 
 3. Click **Load unpacked** and select this project folder (the one containing `manifest.json`).
 4. Pin the extension; open it with the toolbar button or **Ctrl+Shift+T**.
 
-Requires **Chrome 114+** (`minimum_chrome_version` 114 — the side panel needs it; the rest degrades gracefully). After editing any source file, click the reload icon on the extension card.
+Requires **Chrome 120+** (`minimum_chrome_version` 120 — the crawl keepalive relies on sub-minute alarms that only exist on Chrome 120+; see [ADR 0006](docs/adr/0006-raise-minimum-chrome-version-to-120.md)). After editing any source file, click the reload icon on the extension card.
 
 ## Usage
 
-- **Popup — Tables view.** Click the toolbar button. The popup lists tables detected on the current page. Select one to preview it, choose a content mode, pick rows/columns, set a filename, and export in any format. If a column has links, a **Follow Links** section appears to start a drill-down crawl.
-- **Popup — Jobs view.** Switch to Jobs (top nav, or press `J`) to see crawl jobs with live progress bars; open a job for live settings (Parallel / Delay) and actions (Pause / Resume / Retry failed / Clone / Export / Rescan / Delete).
-- **Side panel.** Press the 📌 button in the popup to open the Jobs monitor as a side panel that survives tab switches.
+Clicking the toolbar button (or pressing **Ctrl+Shift+T**) opens the extension in Chrome's **side panel**, which hosts the whole UI and stays open while you switch tabs.
+
+- **Tables view.** The side panel lists tables detected on the current page. Select one to preview it, choose a content mode, pick rows/columns, set a filename, and export in any format. If a column has links, a **Follow Links** section appears to start a drill-down crawl.
+- **Jobs view.** Switch to Jobs (top nav, or press `J`) to see crawl jobs with live progress bars; open a job for live settings (Parallel / Delay) and actions (Pause / Resume / Retry failed / Clone / Export / Rescan / Delete). Because it lives in the side panel, job progress keeps updating as you move between tabs.
 - **Drill-down crawl.** Capture a table in Rich mode → **Follow Links** → choose the link column → define detail-page fields (Visual picker or manual) → set concurrency (1–5), politeness delay, and an optional schedule → **Start Crawl**. Results stream into the job and export as one sheet.
 - **Keyboard shortcuts** (popup): `T`/`J` switch views, `N`/`E`/`C`/`R` actions, `Esc` close, `?` cheat-sheet.
 
@@ -64,7 +65,7 @@ The extension calls the Telegram Bot API directly (`api.telegram.org/bot<token>/
 | `alarms` | Keep the MV3 service worker alive during crawls and drive the scheduler. |
 | `contextMenus` | The right-click "Capture as Table" entry. |
 | `clipboardWrite` | "Copy as …" actions. |
-| `sidePanel` | The standalone Jobs monitor (Chrome 114+). |
+| `sidePanel` | The side-panel UI that hosts the Tables + Jobs views (Chrome 120+). |
 
 The breadth of `<all_urls>` is inherent to "works on any table on any page" — see [`docs/design/03-deferred.md`](docs/design/03-deferred.md) and [`docs/reviews/round-1.md`](docs/reviews/round-1.md) for the honest trade-off.
 
@@ -85,4 +86,4 @@ There is **no `package.json` and no bundler** — this is deliberate (see [ADR 0
 
 ## License
 
-**Not yet licensed.** No license file is included; all rights reserved by default. Add a license before publishing.
+[MIT](LICENSE) © 2026 onuremirza

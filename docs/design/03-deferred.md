@@ -26,7 +26,7 @@ genuine deferral, not a hidden bug. Reversing any of these is an architectural c
   fingerprint spoofing.
 - **No richer XLSX styling** beyond the injected Excel Table style + frozen header (ADR 0003):
   no conditional formatting, charts, formulas, or multi-sheet-relationship features.
-- **No non-Chromium browsers.** Chrome/Chromium **114+** only. The side panel, `DecompressionStream`
+- **No non-Chromium browsers.** Chrome/Chromium **120+** only. The side panel, `DecompressionStream`
   /`CompressionStream`, and MV3 specifics are assumed present; no Firefox/Safari port.
 - **No i18n of the UI.** Autopager has multilingual "next / load more" pattern lists, but the
   extension UI itself is not localized.
