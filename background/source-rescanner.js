@@ -129,7 +129,9 @@
         for (let c = 0; c < meta.chunkCount; c++) {
           const rows = await P.getChunk(jobId, c);
           for (const r of rows) {
-            if (r.status !== 'skipped') {
+            // CR-2: only reset terminal rows. Never touch 'in_progress' (a live
+            // crawl tab is working it) or 'skipped'.
+            if (r.status === 'pending' || r.status === 'failed' || r.status === 'done') {
               r.status = r.linkUrl ? 'pending' : 'skipped';
               r.attempts = 0;
               r.lastError = null;

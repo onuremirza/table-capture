@@ -5,10 +5,14 @@
   if (typeof globalThis.__tcRunner !== 'undefined') return;
 
   const MAX_TOTAL_CONCURRENT = 8;
+  const DEBUG = false; // CQ-M2: gate hot-path logging
 
   // tabId -> { jobId, rowIdx, timeoutId, createdAt }
   const inFlight = new Map();
-  // per-job backoff gate (ONLY set on rate-limit / transient failure retry)
+  // Tabs that runOne/killJob closed itself — onRemoved must ignore these so a
+  // self-initiated close doesn't also releaseBackToPending (CR-1).
+  const selfClosed = new Set();
+  // per-job backoff gate (ONLY set on rate-limit / __blocked, see handleBlocked)
   const backoffUntil = new Map(); // jobId -> timestamp ms
 
   const SLOT_STAGGER_MS = 150; // tiny gap between concurrent dispatches to avoid thundering herd
@@ -44,21 +48,21 @@
       // Politeness is applied after each tab closes (see runOne.finally).
       const backoff = backoffUntil.get(job.id) || 0;
       if (Date.now() < backoff) {
-        console.log('[tc-runner] backoff active for', job.id, 'remaining ms:', backoff - Date.now());
+        if (DEBUG) console.log('[tc-runner] backoff active for', job.id, 'remaining ms:', backoff - Date.now());
         continue;
       }
 
       const jobInFlight = [...inFlight.values()].filter(x => x.jobId === job.id).length;
       const target = job.settings.concurrency || 2;
       const slots = Math.max(0, target - jobInFlight);
-      console.log(`[tc-runner] drain job=${job.id} target=${target} inFlight=${jobInFlight} slotsToFire=${slots}`);
+      if (DEBUG) console.log(`[tc-runner] drain job=${job.id} target=${target} inFlight=${jobInFlight} slotsToFire=${slots}`);
 
       for (let s = 0; s < slots; s++) {
         if (inFlight.size >= MAX_TOTAL_CONCURRENT) break;
 
         const claimed = await Q.claimNextPending(job.id);
         if (!claimed) {
-          console.log('[tc-runner] no more pending rows, job queue drained');
+          if (DEBUG) console.log('[tc-runner] no more pending rows, job queue drained');
           break;
         }
 
@@ -109,11 +113,23 @@
         return;
       }
 
+      // SEC-H2: never open a scraped URL that isn't plain http(s) to an
+      // external host (blocks file:/data:/chrome:/javascript: and internal hosts).
+      const UrlN = globalThis.__tcUrlNormalize;
+      if (!UrlN || !UrlN.isSafeCrawlUrl || !UrlN.isSafeCrawlUrl(row.linkUrl)) {
+        await Q.markFailed(job.id, rowIdx, 'Unsafe URL blocked (only http/https to external hosts)');
+        return;
+      }
+
       tab = await chrome.tabs.create({ url: row.linkUrl, active: false });
       timeoutId = setTimeout(() => {
-        // Timeout — kill tab
-        const rec = inFlight.get(tab.id);
-        if (rec) {
+        // Timeout — tear down the tab. Delete from inFlight and tag as
+        // self-closed BEFORE tabs.remove so onRemoved does NOT also mutate the
+        // row; the awaited call below will reject and handleFailure runs once
+        // (CR-1: runOne is the sole row mutator).
+        if (inFlight.has(tab.id)) {
+          inFlight.delete(tab.id);
+          selfClosed.add(tab.id);
           try { chrome.tabs.remove(tab.id); } catch {}
         }
       }, job.settings.perTabTimeoutMs || 45000);
@@ -156,6 +172,9 @@
       await handleFailure(job, rowIdx, row, (err && err.message) || String(err));
     } finally {
       if (tab) {
+        // Delete from inFlight BEFORE removing so the onRemoved handler sees no
+        // record and won't releaseBackToPending — the row is already resolved
+        // (done/failed) by this point (CR-1).
         inFlight.delete(tab.id);
         try { await chrome.tabs.remove(tab.id); } catch {}
       }
@@ -171,9 +190,9 @@
     if (attempts >= maxRetries) {
       await Q.markFailed(job.id, rowIdx, error, { attempts });
     } else {
-      // Exponential backoff delays ALL dispatches for this job (rate-limit recovery)
-      const backoff = Math.min(30000, 1000 * Math.pow(2, attempts - 1));
-      backoffUntil.set(job.id, Date.now() + backoff);
+      // HI-7: an ordinary transient failure must NOT gate the whole job. Just
+      // release the row; the per-slot politeness delay in runOne.finally spaces
+      // out the retry. Job-wide backoff is reserved for __blocked/rate-limit.
       await Q.releaseBackToPending(job.id, rowIdx, error);
     }
   }
@@ -181,6 +200,8 @@
   async function handleBlocked(job, rowIdx, row, reason) {
     const Q = globalThis.__tcQueue;
     const P = globalThis.__tcPersist;
+    // HI-7: job-wide backoff is reserved for rate-limit / block signals.
+    backoffUntil.set(job.id, Date.now() + 30000);
     await Q.markFailed(job.id, rowIdx, `Blocked: ${reason}`);
     const fresh = await P.getJob(job.id);
     if (fresh) {
@@ -254,6 +275,7 @@
       const rec = inFlight.get(tabId);
       if (rec && rec.timeoutId) clearTimeout(rec.timeoutId);
       inFlight.delete(tabId);
+      selfClosed.add(tabId); // CR-1: our close, not the user's
       try { await chrome.tabs.remove(tabId); } catch {}
       // Reset the row back to pending so resume can re-try
       if (rec) {
@@ -264,6 +286,8 @@
 
   // If a tab we're watching gets closed by the user/browser, release the row
   chrome.tabs.onRemoved.addListener(async (tabId) => {
+    // Skip tabs we closed ourselves (CR-1) — runOne/killJob already handled the row.
+    if (selfClosed.has(tabId)) { selfClosed.delete(tabId); return; }
     const rec = inFlight.get(tabId);
     if (!rec) return;
     if (rec.timeoutId) clearTimeout(rec.timeoutId);

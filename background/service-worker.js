@@ -385,34 +385,49 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 // Message handler
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   switch (message.type) {
+    // HI-4: await the export and report the real outcome. Handlers keep the
+    // message channel open (return true) and reply {success,error}. Callers that
+    // ignore the reply are unaffected.
     case 'EXPORT_XLSX':
-      exportXLSX(message.data, message.filename);
-      sendResponse({ success: true });
+      (async () => {
+        try { await exportXLSX(message.data, message.filename); sendResponse({ success: true }); }
+        catch (e) { sendResponse({ success: false, error: (e && e.message) || String(e) }); }
+      })();
       return true;
 
     case 'EXPORT_CSV':
-      exportCSV(message.data, message.filename);
-      sendResponse({ success: true });
+      (async () => {
+        try { await exportCSV(message.data, message.filename); sendResponse({ success: true }); }
+        catch (e) { sendResponse({ success: false, error: (e && e.message) || String(e) }); }
+      })();
       return true;
 
     case 'EXPORT_JSON':
-      exportJSON(message.data, message.filename);
-      sendResponse({ success: true });
+      (async () => {
+        try { await exportJSON(message.data, message.filename); sendResponse({ success: true }); }
+        catch (e) { sendResponse({ success: false, error: (e && e.message) || String(e) }); }
+      })();
       return true;
 
     case 'EXPORT_MARKDOWN':
-      exportMarkdown(message.data, message.filename);
-      sendResponse({ success: true });
+      (async () => {
+        try { await exportMarkdown(message.data, message.filename); sendResponse({ success: true }); }
+        catch (e) { sendResponse({ success: false, error: (e && e.message) || String(e) }); }
+      })();
       return true;
 
     case 'EXPORT_HTML':
-      exportHTML(message.data, message.filename);
-      sendResponse({ success: true });
+      (async () => {
+        try { await exportHTML(message.data, message.filename); sendResponse({ success: true }); }
+        catch (e) { sendResponse({ success: false, error: (e && e.message) || String(e) }); }
+      })();
       return true;
 
     case 'EXPORT_BATCH':
-      exportBatch(message.tables, message.filename);
-      sendResponse({ success: true });
+      (async () => {
+        try { await exportBatch(message.tables, message.filename); sendResponse({ success: true }); }
+        catch (e) { sendResponse({ success: false, error: (e && e.message) || String(e) }); }
+      })();
       return true;
 
     case 'SCREENSHOT_TABLE':
@@ -494,13 +509,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
           if (message.format === 'xlsx' || !message.format) {
             await exportXLSX(merged, message.filename);
           } else if (message.format === 'csv') {
-            exportCSV(merged, message.filename);
+            await exportCSV(merged, message.filename);
           } else if (message.format === 'json') {
-            exportJSON(merged, message.filename);
+            await exportJSON(merged, message.filename);
           } else if (message.format === 'markdown') {
-            exportMarkdown(merged, message.filename);
+            await exportMarkdown(merged, message.filename);
           } else if (message.format === 'html') {
-            exportHTML(merged, message.filename);
+            await exportHTML(merged, message.filename);
           }
           sendResponse({ ok: true });
         } catch (e) { sendResponse({ ok: false, error: e.message }); }
@@ -510,6 +525,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     case 'DRILL_PICKER_START':
       (async () => {
         try {
+          // SEC-H2: don't open a scraped link unless it's http(s) to an external host.
+          const UrlN = globalThis.__tcUrlNormalize;
+          if (!UrlN || !UrlN.isSafeCrawlUrl || !UrlN.isSafeCrawlUrl(message.firstRowLink)) {
+            sendResponse({ ok: false, error: 'Unsafe or unsupported URL (only http/https to external hosts allowed)' });
+            return;
+          }
           const tab = await chrome.tabs.create({ url: message.firstRowLink, active: true });
           // Store the draft id so the content-script's saved fields can be matched back
           await chrome.storage.local.set({ [`drill:picker:${tab.id}`]: { jobDraftId: message.jobDraftId } });
@@ -981,24 +1002,34 @@ async function exportXLSX(data, filename) {
     const finalBytes = tableDef ? await injectExcelTables(raw, [tableDef]) : raw;
     const b64 = u8ToBase64(finalBytes);
 
-    chrome.downloads.download({
+    await chrome.downloads.download({
       url: `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${b64}`,
       filename: `${filename || 'table-export'}.xlsx`,
       saveAs: true,
     });
   } catch (err) {
     console.error('XLSX export error:', err);
+    throw err; // HI-4: propagate so the handler reports failure
   }
 }
 
-function exportCSV(data, filename) {
+// SEC-H1: neutralize spreadsheet formula injection. A scraped cell beginning
+// with = + - @ (or a tab/CR that shifts the leading char) is treated as a
+// formula/DDE payload by Excel/Sheets/LibreOffice. Prefix with an apostrophe so
+// it is imported as literal text. (XLSX export writes string cells and is safe.)
+function neutralizeFormula(str) {
+  if (str && /^[=+\-@\t\r]/.test(str)) return "'" + str;
+  return str;
+}
+
+async function exportCSV(data, filename) {
   try {
     const aoa = buildAOA(data);
     const BOM = '\uFEFF';
 
     const csvContent = aoa.map(row =>
       row.map(cell => {
-        const str = (cell || '').toString();
+        const str = neutralizeFormula((cell || '').toString());
         if (str.includes(',') || str.includes('"') || str.includes('\n') || str.includes('\r')) {
           return '"' + str.replace(/"/g, '""') + '"';
         }
@@ -1008,17 +1039,18 @@ function exportCSV(data, filename) {
 
     const b64 = btoa(unescape(encodeURIComponent(BOM + csvContent)));
 
-    chrome.downloads.download({
+    await chrome.downloads.download({
       url: `data:text/csv;charset=utf-8;base64,${b64}`,
       filename: `${filename || 'table-export'}.csv`,
       saveAs: true,
     });
   } catch (err) {
     console.error('CSV export error:', err);
+    throw err; // HI-4
   }
 }
 
-function exportJSON(data, filename) {
+async function exportJSON(data, filename) {
   try {
     const headers = data.headers || [];
     const isRich = data.contentMode === 'rich';
@@ -1043,17 +1075,18 @@ function exportJSON(data, filename) {
     const jsonStr = JSON.stringify(jsonData, null, 2);
     const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
 
-    chrome.downloads.download({
+    await chrome.downloads.download({
       url: `data:application/json;charset=utf-8;base64,${b64}`,
       filename: `${filename || 'table-export'}.json`,
       saveAs: true,
     });
   } catch (err) {
     console.error('JSON export error:', err);
+    throw err; // HI-4
   }
 }
 
-function exportMarkdown(data, filename) {
+async function exportMarkdown(data, filename) {
   try {
     const headers = data.headers || [];
     const aoa = buildAOA(data);
@@ -1064,29 +1097,30 @@ function exportMarkdown(data, filename) {
       md += '| ' + headers.map(() => '---').join(' | ') + ' |\n';
 
       aoa.slice(1).forEach(row => {
-        const cells = row.map(c => (c || '').toString().replace(/\|/g, '\\|').replace(/\n/g, ' '));
+        const cells = row.map(c => neutralizeFormula((c || '').toString()).replace(/\|/g, '\\|').replace(/\n/g, ' '));
         md += '| ' + cells.join(' | ') + ' |\n';
       });
     } else {
       aoa.forEach(row => {
-        const cells = row.map(c => (c || '').toString().replace(/\|/g, '\\|').replace(/\n/g, ' '));
+        const cells = row.map(c => neutralizeFormula((c || '').toString()).replace(/\|/g, '\\|').replace(/\n/g, ' '));
         md += '| ' + cells.join(' | ') + ' |\n';
       });
     }
 
     const b64 = btoa(unescape(encodeURIComponent(md)));
 
-    chrome.downloads.download({
+    await chrome.downloads.download({
       url: `data:text/markdown;charset=utf-8;base64,${b64}`,
       filename: `${filename || 'table-export'}.md`,
       saveAs: true,
     });
   } catch (err) {
     console.error('Markdown export error:', err);
+    throw err; // HI-4
   }
 }
 
-function exportHTML(data, filename) {
+async function exportHTML(data, filename) {
   try {
     const headers = data.headers || [];
     const isRich = data.contentMode === 'rich';
@@ -1153,13 +1187,14 @@ function exportHTML(data, filename) {
 
     const b64 = btoa(unescape(encodeURIComponent(html)));
 
-    chrome.downloads.download({
+    await chrome.downloads.download({
       url: `data:text/html;charset=utf-8;base64,${b64}`,
       filename: `${filename || 'table-export'}.html`,
       saveAs: true,
     });
   } catch (err) {
     console.error('HTML export error:', err);
+    throw err; // HI-4
   }
 }
 
@@ -1185,13 +1220,14 @@ async function exportBatch(tables, filename) {
     const finalBytes = tableDefs.some(Boolean) ? await injectExcelTables(raw, tableDefs) : raw;
     const b64 = u8ToBase64(finalBytes);
 
-    chrome.downloads.download({
+    await chrome.downloads.download({
       url: `data:application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;base64,${b64}`,
       filename: `${filename || 'tables-batch-export'}.xlsx`,
       saveAs: true,
     });
   } catch (err) {
     console.error('Batch export error:', err);
+    throw err; // HI-4
   }
 }
 

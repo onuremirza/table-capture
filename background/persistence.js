@@ -24,6 +24,57 @@
   const chunkCache = new Map();
   const flushTimers = new Map();
 
+  // ------------------------ CR-3: quota-safe writes ------------------------
+  function isQuotaError(e) {
+    const m = (e && (e.message || e)) + '';
+    return /quota|QUOTA_BYTES/i.test(m);
+  }
+
+  // When a write fails because storage is full, pause the job (not a silent
+  // retry loop) and surface it via badge / console / Telegram. The failed data
+  // stays dirty in the in-memory cache, so nothing is lost on the happy path.
+  async function handleStorageFull(jobId, err) {
+    console.error('[tc-persist] storage quota exceeded', jobId || '', err);
+    try {
+      if (globalThis.__tcMemory && globalThis.__tcMemory.evictIfNeeded) {
+        await globalThis.__tcMemory.evictIfNeeded();
+      }
+    } catch {}
+    if (!jobId) return;
+    const job = await getJob(jobId);
+    if (!job || job.status !== 'running') return;
+    job.status = 'paused';
+    job.pausedReason = 'storage_full';
+    job.updatedAt = new Date().toISOString();
+    try { await chrome.storage.local.set({ [K_JOB(job.id)]: job }); } catch {}
+    if (globalThis.__tcBadge) globalThis.__tcBadge.updateBadge().catch(() => {});
+    try {
+      const N = globalThis.__tcNotifier;
+      if (N && N.notifyBlocked && job.notify && job.notify.telegram) {
+        await N.notifyBlocked(job, 'storage_full');
+      }
+    } catch {}
+    chrome.runtime.sendMessage({ type: 'DRILL_JOB_ERROR', jobId: job.id, reason: 'storage_full' }).catch(() => {});
+  }
+
+  async function safeSet(obj, jobId) {
+    try {
+      await chrome.storage.local.set(obj);
+    } catch (e) {
+      if (isQuotaError(e)) await handleStorageFull(jobId, e);
+      throw e;
+    }
+  }
+
+  // Proactively free memory-namespace space before a large bulk write.
+  async function maybeEvictBeforeLargeWrite() {
+    try {
+      if (await quotaNearLimit() && globalThis.__tcMemory && globalThis.__tcMemory.evictIfNeeded) {
+        await globalThis.__tcMemory.evictIfNeeded();
+      }
+    } catch {}
+  }
+
   // ------------------------ Index ------------------------
   async function listJobIds() {
     const res = await chrome.storage.local.get(K_INDEX);
@@ -117,7 +168,9 @@
     const ck = `${jobId}:${chunkIdx}`;
     const entry = chunkCache.get(ck);
     if (!entry || !entry.dirty) return;
-    await chrome.storage.local.set({ [K_ROWS(jobId, chunkIdx)]: entry.rows });
+    // safeSet: on quota failure the job is paused and entry.dirty stays true
+    // (data retained in cache), instead of a silent throw/retry loop.
+    await safeSet({ [K_ROWS(jobId, chunkIdx)]: entry.rows }, jobId);
     entry.dirty = false;
     if (flushTimers.has(ck)) {
       clearTimeout(flushTimers.get(ck));
@@ -147,12 +200,13 @@
 
   // Write initial rows for a new job (bulk, no debounce)
   async function writeInitialRows(jobId, rows) {
+    await maybeEvictBeforeLargeWrite();
     const chunkCount = Math.ceil(rows.length / ROWS_PER_CHUNK);
     const writes = {};
     for (let i = 0; i < chunkCount; i++) {
       writes[K_ROWS(jobId, i)] = rows.slice(i * ROWS_PER_CHUNK, (i + 1) * ROWS_PER_CHUNK);
     }
-    await chrome.storage.local.set(writes);
+    await safeSet(writes, jobId);
     return chunkCount;
   }
 
@@ -173,6 +227,7 @@
   }
 
   async function appendRows(jobId, newRows) {
+    await maybeEvictBeforeLargeWrite();
     const meta = (await getMeta(jobId)) || { chunkCount: 0, knownUrlSet: [] };
     let { chunkCount } = meta;
     // Fill the last partial chunk first
@@ -183,11 +238,11 @@
       }
       await flushChunk(jobId, chunkCount - 1).catch(() => {});
       // Re-flush explicitly since we bypassed schedule
-      await chrome.storage.local.set({ [K_ROWS(jobId, chunkCount - 1)]: lastChunk });
+      await safeSet({ [K_ROWS(jobId, chunkCount - 1)]: lastChunk }, jobId);
     }
     while (newRows.length > 0) {
       const slice = newRows.splice(0, ROWS_PER_CHUNK);
-      await chrome.storage.local.set({ [K_ROWS(jobId, chunkCount)]: slice });
+      await safeSet({ [K_ROWS(jobId, chunkCount)]: slice }, jobId);
       chunkCount++;
     }
     meta.chunkCount = chunkCount;

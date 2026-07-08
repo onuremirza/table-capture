@@ -47,6 +47,17 @@
         const jobId = alarm.name.slice(SCHED_ALARM_PREFIX.length);
         const Rescanner = globalThis.__tcRescanner;
         if (!Rescanner) return;
+
+        // CR-2: never rescan/reset a job that is still crawling — a mid-crawl
+        // rescan would clobber in-flight progress. Defer to the next tick.
+        if (globalThis.__tcPersist) {
+          const job = await globalThis.__tcPersist.getJob(jobId);
+          if (job && job.status === 'running') {
+            console.warn('[tc-scheduler] skipping scheduled rescan; job still running', jobId);
+            return;
+          }
+        }
+
         try {
           await Rescanner.rescanAndQueueNew(jobId);
         } catch (e) {
