@@ -31,3 +31,17 @@
     correctness hotspot — flagged in `docs/reviews/round-1.md`.
   - Only the subset of table/freeze features actually emitted is supported; richer styling is out of
     scope (`docs/design/03-deferred.md`).
+
+## Vendored SheetJS version (CQ-M3)
+
+- **Pinned version:** SheetJS Community Build **0.20.3** (`lib/xlsx.full.min.js`; header banner
+  `/*! xlsx.js (C) 2013-present SheetJS -- http://sheetjs.com */`). Source:
+  <https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js>.
+- **Why we post-process it:** this build emits worksheet cells and column widths only — no formal
+  Excel Tables (`!tables`) and no freeze panes (`!views`) — so the hand-rolled ZIP rewrite above
+  injects them. The post-processor is coupled to the OPC layout **this exact version** emits.
+- **Security note:** 0.20.3 is patched for CVE-2023-30533 and CVE-2024-22363, and this extension
+  never calls the vulnerable `XLSX.read` path — only `XLSX.write`.
+- **Re-verify checklist on any lib swap/upgrade:** confirm the version banner; re-run an XLSX export
+  and open it in Excel to confirm the banded Table + frozen header still appear; diff the produced
+  `[Content_Types].xml` / `xl/worksheets/sheetN.xml` structure against what the injector expects.

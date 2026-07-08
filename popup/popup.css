@@ -8,16 +8,17 @@
 :root {
   --primary: #4285f4;
   --primary-hover: #1a73e8;
-  --primary-soft: var(--primary-soft);
-  --primary-softer: var(--primary-softer);
+  /* UX-H1: real light-mode tints (were self-referential -> transparent). */
+  --primary-soft: rgba(66, 133, 244, 0.10);
+  --primary-softer: rgba(66, 133, 244, 0.05);
   --success: #34a853;
   --success-hover: #2d9649;
-  --success-soft: var(--success-soft);
+  --success-soft: rgba(52, 168, 83, 0.10);
   --danger: #ea4335;
   --danger-hover: #d33828;
   --danger-soft: rgba(234, 67, 53, 0.08);
   --warning: #fbbc04;
-  --warning-soft: var(--warning-soft);
+  --warning-soft: rgba(251, 188, 4, 0.12);
   --text: #1a1a2e;
   --text-secondary: #5f6368;
   --text-muted: #9aa0a6;
@@ -1120,4 +1121,19 @@ body.sidepanel .view-container {
   border-radius: 3px;
   color: var(--text-muted);
   font-family: monospace;
+}
+
+/* UX-H2: In dark mode the accent vars become pastels (#8ab4f8 / #81c995 /
+   #f28b82). White text on those fills is ~1.7-2:1 — below WCAG AA. Use dark
+   ink on the pastel fills so filled buttons, badges, header cells and colored
+   toasts meet AA. */
+@media (prefers-color-scheme: dark) {
+  .btn-primary,
+  .btn-danger,
+  .preview-table th,
+  .nav-badge,
+  .toast.success,
+  .toast.error {
+    color: #202124;
+  }
 }

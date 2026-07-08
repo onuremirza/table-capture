@@ -1,5 +1,14 @@
 // Table Capture - Shared Message Types
-const MSG = {
+// CQ-H2: wrapped in the house IIFE + re-injection guard, with the constant
+// tables hung off globalThis/window (not bare top-level const) so a reorder or
+// double-injection can't throw ReferenceError/SyntaxError. Exported names are
+// unchanged: bare `MSG`, `CONTENT_MODE`, etc. still resolve via the global.
+(function () {
+  'use strict';
+  const g = (typeof globalThis !== 'undefined') ? globalThis : self;
+  if (g.__tcMsgLoaded) return;
+
+  const MSG = {
   // Table detection
   GET_TABLES: 'GET_TABLES',
   TABLES_LIST: 'TABLES_LIST',
@@ -153,3 +162,13 @@ const EXPORT_FORMAT = {
   MARKDOWN: 'markdown',
   HTML: 'html',
 };
+
+  // Expose on the global so other scripts referencing bare `MSG` / `CONTENT_MODE`
+  // / etc. resolve them as global properties regardless of load order.
+  g.MSG = MSG;
+  g.DRILL_STATUS = DRILL_STATUS;
+  g.DRILL_ROW_STATUS = DRILL_ROW_STATUS;
+  g.CONTENT_MODE = CONTENT_MODE;
+  g.EXPORT_FORMAT = EXPORT_FORMAT;
+  g.__tcMsgLoaded = true;
+})();

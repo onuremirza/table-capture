@@ -3,7 +3,7 @@
   "name": "Table Capture Pro",
   "version": "1.0.0",
   "description": "Capture HTML tables from any webpage. Export to Excel, CSV, JSON, Markdown. Auto-paging, row/column selection, rich content extraction. 100% free, no limits.",
-  "minimum_chrome_version": "114",
+  "minimum_chrome_version": "120",
   "permissions": [
     "activeTab",
     "downloads",
