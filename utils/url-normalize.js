@@ -46,5 +46,29 @@
     return u.toString();
   }
 
-  globalThis.__tcUrlNormalize = { normalizeUrl };
+  // SEC-H2: allowlist for URLs the crawler is permitted to open in a tab.
+  // Only http(s) to external hosts; rejects file:/data:/chrome:/javascript: and
+  // obvious internal hosts (loopback, link-local, RFC1918) to prevent SSRF-like abuse.
+  function isSafeCrawlUrl(raw) {
+    if (!raw || typeof raw !== 'string') return false;
+    let u;
+    try { u = new URL(raw.trim()); } catch (e) { return false; }
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false;
+    const host = u.hostname.toLowerCase();
+    if (!host) return false;
+    if (host === 'localhost' || host.endsWith('.localhost')) return false;
+    if (host === '[::1]' || host === '::1') return false;
+    const m = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (m) {
+      const a = +m[1], b = +m[2];
+      if (a === 0 || a === 127) return false;                 // 0.0.0.0/8, 127.0.0.0/8 loopback
+      if (a === 10) return false;                             // 10.0.0.0/8
+      if (a === 192 && b === 168) return false;               // 192.168.0.0/16
+      if (a === 172 && b >= 16 && b <= 31) return false;      // 172.16.0.0/12
+      if (a === 169 && b === 254) return false;               // 169.254.0.0/16 link-local
+    }
+    return true;
+  }
+
+  globalThis.__tcUrlNormalize = { normalizeUrl, isSafeCrawlUrl };
 })();

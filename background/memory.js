@@ -237,9 +237,21 @@
     if (!payload || payload.kind !== 'table-capture-memory' || !payload.entries) {
       throw new Error('Invalid memory export file');
     }
+    // SEC-M1: only restore keys in the memory namespaces (mirror exportAll's
+    // filter). Silently drop anything else — a malicious backup must not be able
+    // to write settings:telegram, crawl:* jobs, or arbitrary keys.
     const toSet = {};
     for (const [k, v] of Object.entries(payload.entries)) {
-      toSet[k] = v;
+      if (
+        k.startsWith('prefs:site:') ||
+        k.startsWith('fields:site:') ||
+        k.startsWith('manual:site:') ||
+        k.startsWith('preset:') ||
+        k === K_HISTORY ||
+        k === K_INDEX
+      ) {
+        toSet[k] = v;
+      }
     }
     await chrome.storage.local.set(toSet);
   }
