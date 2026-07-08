@@ -26,6 +26,6 @@
     mechanism.
   - The other Chrome-120-era primitives the extension already relies on (`chrome.sidePanel`,
     `DecompressionStream`/`CompressionStream`) are equally guaranteed under this floor.
-  - Docs that cited "Chrome 114+" as the current requirement were updated to 120 (README, ,
+  - Docs that cited "Chrome 114+" as the current requirement were updated to 120 (README,
     `design/00`, `design/01`, `design/03`, ADR 0001, ADR 0003). `reviews/round-1.md` and
     `reviews/round-2.md` are left as historical snapshots.
